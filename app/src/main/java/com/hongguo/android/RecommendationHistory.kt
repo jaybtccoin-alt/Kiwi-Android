@@ -1,5 +1,6 @@
 package com.hongguo.android
 
+import com.hongguo.api.util.Crypto
 import com.hongguo.api.util.Json
 import java.io.File
 import java.nio.file.Files
@@ -51,8 +52,8 @@ internal class RecommendationHistory(private val directory: File) {
         return loaded
     }
 
-    private fun key(owner: String) = MessageDigest.getInstance("SHA-256").digest(owner.toByteArray(Charsets.UTF_8))
-        .joinToString("") { "%02x".format(it) }
+    private fun key(owner: String): String =
+        Crypto.hex(MessageDigest.getInstance("SHA-256").digest(owner.toByteArray(Charsets.UTF_8)))
 
     companion object {
         const val LIMIT = 540
