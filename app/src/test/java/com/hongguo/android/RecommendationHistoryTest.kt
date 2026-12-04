@@ -23,6 +23,13 @@ class RecommendationHistoryTest {
         assertFalse(stored.contains("anonymous"))
     }
 
+    @Test fun normalizedPreservesRecentOrderAndRejectsInvalidIds() {
+        assertEquals(listOf("2", "1", "0003"), RecommendationHistory.normalized(
+            listOf("1", "2", "1", "", "0", "000", "-3", " 4", "１２", "1".repeat(31), "0003")
+        ))
+        assertEquals(listOf("1".repeat(30)), RecommendationHistory.normalized(listOf("1".repeat(30))))
+    }
+
     @Test fun unreadableHistoryIsNotOverwritten() {
         val directory = temporary.newFolder()
         val file = File(directory, "recommendations-v1.json")

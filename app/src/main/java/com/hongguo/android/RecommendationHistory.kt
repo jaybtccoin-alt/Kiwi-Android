@@ -56,8 +56,9 @@ internal class RecommendationHistory(private val directory: File) {
 
     companion object {
         const val LIMIT = 540
+        private val SERIES_ID = Regex("[0-9]{1,30}")
         fun normalized(ids: List<String>): List<String> = ids.asReversed().asSequence()
-            .filter { it.matches(Regex("[0-9]{1,30}")) && it.any { digit -> digit != '0' } }
+            .filter { SERIES_ID.matches(it) && it.any { digit -> digit != '0' } }
             .distinct().take(LIMIT).toList().asReversed()
     }
 }
