@@ -1,0 +1,99 @@
+package com.hongguo.android
+
+import android.graphics.ImageFormat
+import android.media.ImageReader
+import android.net.Uri
+import android.os.Handler
+import android.os.Looper
+import androidx.annotation.OptIn
+import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.nio.file.Files
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+
+@RunWith(AndroidJUnit4::class)
+@OptIn(UnstableApi::class)
+class LocalMediaQueueTest {
+    @Test
+    fun rendersFirstFrameAndAutomaticallyTransitionsToSecondLocalClip() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val directory = Files.createTempDirectory(context.cacheDir.toPath(), "kiwi-media-").toFile()
+        val finished = CountDownLatch(1)
+        var player: ExoPlayer? = null
+        var reader: ImageReader? = null
+        var renderedFirstFrame = false
+        val automaticTransitions = mutableListOf<String>()
+        var playbackError: PlaybackException? = null
+        try {
+            val items = listOf("blue", "red").map { color ->
+                val file = directory.resolve("$color.mp4")
+                instrumentation.context.assets.open("kiwi/$color.mp4").use { input ->
+                    file.outputStream().use { output -> input.copyTo(output) }
+                }
+                MediaItem.Builder().setUri(Uri.fromFile(file)).setMediaId(color).build()
+            }
+            instrumentation.runOnMainSync {
+                val output = ImageReader.newInstance(160, 96, ImageFormat.PRIVATE, 3)
+                reader = output
+                output.setOnImageAvailableListener(
+                    { source -> source.acquireLatestImage()?.close() },
+                    Handler(Looper.getMainLooper()),
+                )
+                val active = ExoPlayer.Builder(context).build()
+                player = active
+                active.setVideoSurface(output.surface)
+                active.setPreloadConfiguration(ExoPlayer.PreloadConfiguration(3_000_000L))
+                active.addListener(object : Player.Listener {
+                    override fun onRenderedFirstFrame() {
+                        renderedFirstFrame = true
+                    }
+
+                    override fun onMediaItemTransition(item: MediaItem?, reason: Int) {
+                        if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO && item != null) {
+                            automaticTransitions.add(item.mediaId)
+                        }
+                    }
+
+                    override fun onPlaybackStateChanged(state: Int) {
+                        if (state == Player.STATE_ENDED) finished.countDown()
+                    }
+
+                    override fun onPlayerError(error: PlaybackException) {
+                        playbackError = error
+                        finished.countDown()
+                    }
+                })
+                active.setMediaItems(items)
+                active.prepare()
+                active.play()
+            }
+            assertTrue("Local playback timed out", finished.await(20, TimeUnit.SECONDS))
+            playbackError?.let { throw AssertionError("Local playback failed", it) }
+            assertTrue("ExoPlayer did not render a frame", renderedFirstFrame)
+            assertEquals(listOf("red"), automaticTransitions)
+        } finally {
+            try {
+                instrumentation.runOnMainSync {
+                    try {
+                        player?.release()
+                    } finally {
+                        reader?.close()
+                    }
+                }
+            } finally {
+                directory.deleteRecursively()
+            }
+        }
+    }
+}

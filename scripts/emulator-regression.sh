@@ -4,6 +4,7 @@ set -euo pipefail
 classes=(
   HomeRegressionTest
   EpisodeLoadingIndicatorTest
+  LocalMediaQueueTest
   PlayerControlsTest
   PlayerHoldSpeedGestureTest
 )
@@ -23,8 +24,12 @@ test "$(adb shell settings get global airplane_mode_on | tr -d '\r')" = 1
   printf 'source=%s\n' "$(git rev-parse HEAD)"
   java -version
   adb version
-  emulator -version
-  sdkmanager --list_installed
+  sdk_root=${ANDROID_SDK_ROOT:-${ANDROID_HOME:?Android SDK path is required}}
+  "$sdk_root/emulator/emulator" -version
+  for package in platform-tools platforms/android-36 build-tools/36.0.0 system-images/android-36/google_apis/x86_64; do
+    printf '\n[%s]\n' "$package"
+    cat "$sdk_root/$package/source.properties"
+  done
   adb shell getprop ro.build.fingerprint
   adb shell wm size
   adb shell wm density
@@ -33,11 +38,12 @@ test "$(adb shell settings get global airplane_mode_on | tr -d '\r')" = 1
   printf 'runs=1; regression only\n'
   printf 'tests=%s\n' "$tests"
   sha256sum app/build.gradle.kts build.gradle.kts gradle/wrapper/gradle-wrapper.properties \
-    app/src/androidTest/java/com/hongguo/android/{HomeRegressionTest,EpisodeLoadingIndicatorTest,PlayerControlsTest,PlayerHoldSpeedGestureTest}.kt
-} > "$evidence/manifest.txt" 2>&1
+    app/src/androidTest/java/com/hongguo/android/{HomeRegressionTest,EpisodeLoadingIndicatorTest,LocalMediaQueueTest,PlayerControlsTest,PlayerHoldSpeedGestureTest}.kt \
+    app/src/androidTest/assets/kiwi/*.mp4
+} 2>&1 | tee "$evidence/manifest.txt"
 
-bash gradlew --no-daemon testDebugUnitTest assembleDebug assembleDebugAndroidTest \
-  connectedDebugAndroidTest \
+bash gradlew --no-daemon testDebugUnitTest assembleDebug assembleDebugAndroidTest
+find app/build/outputs/apk/debug -type f -name '*.apk' -printf '%f %s bytes\n' | tee "$evidence/apk-size.txt"
+bash gradlew --no-daemon connectedDebugAndroidTest \
   "-Pandroid.testInstrumentationRunnerArguments.class=$tests" \
   -Pandroid.testInstrumentationRunnerArguments.live=false
-find app/build/outputs/apk/debug -type f -name '*.apk' -printf '%f %s bytes\n' > "$evidence/apk-size.txt"
