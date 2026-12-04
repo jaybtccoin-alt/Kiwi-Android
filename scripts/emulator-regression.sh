@@ -25,8 +25,7 @@ test "$(adb shell settings get global airplane_mode_on | tr -d '\r')" = 1
   java -version
   adb version
   sdk_root=${ANDROID_SDK_ROOT:-${ANDROID_HOME:?Android SDK path is required}}
-  "$sdk_root/emulator/emulator" -version
-  for package in platform-tools platforms/android-36 build-tools/36.0.0 system-images/android-36/google_apis/x86_64; do
+  for package in emulator platform-tools platforms/android-36 build-tools/36.0.0 system-images/android-36/google_apis/x86_64; do
     printf '\n[%s]\n' "$package"
     cat "$sdk_root/$package/source.properties"
   done

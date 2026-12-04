@@ -8,7 +8,7 @@
 
 ## T0 · 模拟器回归入口
 
-PR 工作流使用 Ubuntu 24.04、JDK 17、Android SDK 36 和 x86_64 Google APIs 模拟器。启动前验证 KVM，测试时关闭模拟器 Wi-Fi 和移动数据，使用已有本地元数据、磁盘恢复、加载提示及手势测试。直播用例保持关闭，已有 `Assume` 跳过项会体现在报告中。上传 XML、HTML、构建信息和环境清单。首个 CI [47356139842](https://github.com/jaybtccoin-alt/Kiwi-Android/actions/runs/47356139842) 完成 SDK 安装、KVM 检查和模拟器启动。清单采集阶段调用的模拟器二进制未在 shell PATH 内，脚本退出 127，测试未开始。已改为使用 SDK 根目录下的明确路径，并把清单同时写入日志。
+PR 工作流使用 Ubuntu 24.04、JDK 17、Android SDK 36 和 x86_64 Google APIs 模拟器。启动前验证 KVM，测试时关闭模拟器 Wi-Fi 和移动数据，使用已有本地元数据、磁盘恢复、加载提示及手势测试。直播用例保持关闭，已有 `Assume` 跳过项会体现在报告中。上传 XML、HTML、构建信息和环境清单。首个 CI [47356139842](https://github.com/jaybtccoin-alt/Kiwi-Android/actions/runs/47356139842) 完成 SDK 安装、KVM 检查和模拟器启动。清单采集阶段退出 127，测试未开始。第二轮 [47356731481](https://github.com/jaybtccoin-alt/Kiwi-Android/actions/runs/47356731481) 同样成功启动模拟器，明确定位到单独执行 `emulator -version` 时缺少 `libpulse.so.0`。改为从已安装包的 `source.properties` 读取 SDK 与模拟器版本，避免再次启动 QEMU 来采集版本。
 
 当前范围是功能回归。两段无声纯色合成 H.264 视频用于单队列冒烟测试，验证至少渲染一帧、自动切到第二条素材并正常结束。该测试直接使用 Media3，应用 UI 生命周期由现有组件回归覆盖。首帧、切集和内存性能实验仍需原始样本记录及可比较的 baseline/candidate。后续测量应分别记录进程冷启动、应用状态保留的热启动、模拟器系统镜像与版本、依赖解析版本、fixture SHA-256、运行次数及 CPU/GPU 配置。分别输出每次读数、样本数、中位数和离散度。样本量充足时再报告 P95。
 
@@ -45,3 +45,5 @@ done
 
 - blue SHA-256 `eb761072ec147598b35f09a24f1fd7e79d252740c72c2eb5d02d9b634fbf53a5`
 - red SHA-256 `18189c5ebb977e5e47feed0d0ccf4b6dc92aec74e59983e5fba215707e54837a`
+
+Media3 1.11.1 版本变更已保存在独立实验分支 `rnd/kiwi-media3-1.11.1`（`009b514`），待完成与 1.8.0 的相同环境对照。
