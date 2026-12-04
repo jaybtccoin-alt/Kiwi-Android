@@ -34,7 +34,7 @@ test "$(adb shell settings get global airplane_mode_on | tr -d '\r')" = 1
   adb shell wm density
   printf 'network=airplane mode, Wi-Fi and mobile data disabled\n'
   printf 'cache=new emulator without snapshots\n'
-  printf 'runs=1; regression only\n'
+  printf 'runs=1 regression suite; within-process queue experiment repeats=5 per design\n'
   printf 'tests=%s\n' "$tests"
   sha256sum app/build.gradle.kts build.gradle.kts gradle/wrapper/gradle-wrapper.properties \
     app/src/androidTest/java/com/hongguo/android/{HomeRegressionTest,EpisodeLoadingIndicatorTest,LocalMediaQueueTest,PlayerControlsTest,PlayerHoldSpeedGestureTest}.kt \
@@ -43,6 +43,9 @@ test "$(adb shell settings get global airplane_mode_on | tr -d '\r')" = 1
 
 bash gradlew --no-daemon testDebugUnitTest assembleDebug assembleDebugAndroidTest
 find app/build/outputs/apk/debug -type f -name '*.apk' -printf '%f %s bytes\n' | tee "$evidence/apk-size.txt"
+status=0
 bash gradlew --no-daemon connectedDebugAndroidTest \
   "-Pandroid.testInstrumentationRunnerArguments.class=$tests" \
-  -Pandroid.testInstrumentationRunnerArguments.live=false
+  -Pandroid.testInstrumentationRunnerArguments.live=false || status=$?
+adb logcat -d -v brief -s KiwiQueueExperiment:I '*:S' | tee "$evidence/queue-samples.txt"
+exit "$status"

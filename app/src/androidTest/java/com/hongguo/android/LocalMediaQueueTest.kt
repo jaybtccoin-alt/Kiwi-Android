@@ -5,6 +5,8 @@ import android.media.ImageReader
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
+import android.util.Log
 import androidx.annotation.OptIn
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
@@ -26,12 +28,16 @@ import java.util.concurrent.TimeUnit
 @OptIn(UnstableApi::class)
 class LocalMediaQueueTest {
     @Test
-    fun playlistPreloadingRendersAndTransitions() = playQueue(managed = false)
+    fun comparesPlaylistAndManagedPreloadingWithTheSameLocalClips() {
+        repeat(5) { iteration ->
+            // Alternate order to reduce the effect of the first player initialization.
+            val firstManaged = iteration % 2 != 0
+            playQueue(managed = firstManaged, iteration = iteration + 1)
+            playQueue(managed = !firstManaged, iteration = iteration + 1)
+        }
+    }
 
-    @Test
-    fun managedPreloadingRendersAndTransitions() = playQueue(managed = true)
-
-    private fun playQueue(managed: Boolean) {
+    private fun playQueue(managed: Boolean, iteration: Int) {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
         val directory = Files.createTempDirectory(context.cacheDir.toPath(), "kiwi-media-").toFile()
@@ -39,7 +45,10 @@ class LocalMediaQueueTest {
         var player: ExoPlayer? = null
         var reader: ImageReader? = null
         var preloadManager: DefaultPreloadManager? = null
-        var renderedFirstFrame = false
+        var prepareNs = 0L
+        var firstFrameNs = 0L
+        var transitionNs = 0L
+        var rebufferEvents = 0
         val automaticTransitions = mutableListOf<String>()
         var playbackError: PlaybackException? = null
         try {
@@ -73,16 +82,18 @@ class LocalMediaQueueTest {
                 active.setVideoSurface(output.surface)
                 active.addListener(object : Player.Listener {
                     override fun onRenderedFirstFrame() {
-                        renderedFirstFrame = true
+                        if (firstFrameNs == 0L) firstFrameNs = SystemClock.elapsedRealtimeNanos()
                     }
 
                     override fun onMediaItemTransition(item: MediaItem?, reason: Int) {
                         if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO && item != null) {
                             automaticTransitions.add(item.mediaId)
+                            transitionNs = SystemClock.elapsedRealtimeNanos()
                         }
                     }
 
                     override fun onPlaybackStateChanged(state: Int) {
+                        if (state == Player.STATE_BUFFERING && firstFrameNs != 0L) rebufferEvents++
                         if (state == Player.STATE_ENDED) finished.countDown()
                     }
 
@@ -102,13 +113,18 @@ class LocalMediaQueueTest {
                     active.setMediaItem(items[0])
                     active.addMediaSource(checkNotNull(manager.getMediaSource(next)))
                 }
+                prepareNs = SystemClock.elapsedRealtimeNanos()
                 active.prepare()
                 active.play()
             }
             assertTrue("Local playback timed out", finished.await(20, TimeUnit.SECONDS))
             playbackError?.let { throw AssertionError("Local playback failed", it) }
-            assertTrue("ExoPlayer did not render a frame", renderedFirstFrame)
+            assertTrue("ExoPlayer did not render a frame", firstFrameNs >= prepareNs && prepareNs > 0)
             assertEquals(listOf("red"), automaticTransitions)
+            assertTrue("Transition timestamp missing", transitionNs >= firstFrameNs)
+            Log.i("KiwiQueueExperiment",
+                "iteration=$iteration managed=$managed firstFrameNs=${firstFrameNs - prepareNs} " +
+                    "automaticTransitionEventNs=${transitionNs - prepareNs} rebufferEvents=$rebufferEvents")
         } finally {
             try {
                 instrumentation.runOnMainSync {

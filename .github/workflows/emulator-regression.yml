@@ -2,6 +2,8 @@ name: Kiwi emulator regression
 
 on:
   workflow_dispatch:
+  push:
+    branches: ['rnd/kiwi-managed-preload']
   pull_request:
     branches: ['kiwi/v1']
     paths:
