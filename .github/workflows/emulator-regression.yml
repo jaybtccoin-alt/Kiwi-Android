@@ -11,6 +11,7 @@ on:
       - 'gradle.properties'
       - 'gradlew'
       - 'scripts/emulator-regression.sh'
+      - 'scripts/emulator-startup-samples.sh'
       - '.github/workflows/emulator-regression.yml'
 
 permissions:
