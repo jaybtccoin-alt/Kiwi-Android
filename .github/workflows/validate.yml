@@ -1,0 +1,43 @@
+name: Kiwi build validation
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, 'kiwi/v1']
+    paths:
+      - 'app/**'
+      - 'gradle/**'
+      - '*.gradle.kts'
+      - 'gradle.properties'
+      - 'gradlew'
+      - '.github/workflows/validate.yml'
+permissions:
+  contents: read
+concurrency:
+  group: kiwi-build-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  validation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Android SDK
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+      - name: Unit tests and debug build
+        run: bash gradlew --no-daemon testDebugUnitTest assembleDebug
+      - name: Report APK sizes
+        run: find app/build/outputs/apk/debug -type f -name '*.apk' -printf '%f %s bytes\n'
+      - name: Upload unit test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kiwi-unit-test-report
+          path: app/build/test-results/testDebugUnitTest/
+          if-no-files-found: ignore
+          retention-days: 7
