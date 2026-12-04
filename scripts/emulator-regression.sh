@@ -34,7 +34,7 @@ test "$(adb shell settings get global airplane_mode_on | tr -d '\r')" = 1
   adb shell wm density
   printf 'network=airplane mode, Wi-Fi and mobile data disabled\n'
   printf 'cache=new emulator without snapshots\n'
-  printf 'runs=1; regression only\n'
+  printf 'regression suites=1, startup requests=5 cold and 5 warm\n'
   printf 'tests=%s\n' "$tests"
   sha256sum app/build.gradle.kts build.gradle.kts gradle/wrapper/gradle-wrapper.properties \
     app/src/androidTest/java/com/hongguo/android/{HomeRegressionTest,EpisodeLoadingIndicatorTest,LocalMediaQueueTest,PlayerControlsTest,PlayerHoldSpeedGestureTest}.kt \
@@ -46,3 +46,7 @@ find app/build/outputs/apk/debug -type f -name '*.apk' -printf '%f %s bytes\n' |
 bash gradlew --no-daemon connectedDebugAndroidTest \
   "-Pandroid.testInstrumentationRunnerArguments.class=$tests" \
   -Pandroid.testInstrumentationRunnerArguments.live=false
+
+# Startup timing is diagnostic and must not fail a passing regression suite.
+bash scripts/emulator-startup-samples.sh "$evidence" ||
+  printf 'Startup sampling did not complete. See the run output.\n' >&2
