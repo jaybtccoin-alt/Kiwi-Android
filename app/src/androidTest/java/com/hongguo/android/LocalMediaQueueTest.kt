@@ -11,6 +11,7 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.preload.DefaultPreloadManager
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
@@ -25,13 +26,19 @@ import java.util.concurrent.TimeUnit
 @OptIn(UnstableApi::class)
 class LocalMediaQueueTest {
     @Test
-    fun rendersFirstFrameAndAutomaticallyTransitionsToSecondLocalClip() {
+    fun playlistPreloadingRendersAndTransitions() = playQueue(managed = false)
+
+    @Test
+    fun managedPreloadingRendersAndTransitions() = playQueue(managed = true)
+
+    private fun playQueue(managed: Boolean) {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
         val directory = Files.createTempDirectory(context.cacheDir.toPath(), "kiwi-media-").toFile()
         val finished = CountDownLatch(1)
         var player: ExoPlayer? = null
         var reader: ImageReader? = null
+        var preloadManager: DefaultPreloadManager? = null
         var renderedFirstFrame = false
         val automaticTransitions = mutableListOf<String>()
         var playbackError: PlaybackException? = null
@@ -50,10 +57,20 @@ class LocalMediaQueueTest {
                     { source -> source.acquireLatestImage()?.close() },
                     Handler(Looper.getMainLooper()),
                 )
-                val active = ExoPlayer.Builder(context).build()
-                player = active
+                val active = if (managed) {
+                    val builder = DefaultPreloadManager.Builder(context) { index ->
+                        if (index == 1) DefaultPreloadManager.PreloadStatus.specifiedRangeLoaded(3_000L) else null
+                    }
+                    val manager = builder.build()
+                    preloadManager = manager
+                    builder.buildExoPlayer().also { player = it }
+                } else {
+                    ExoPlayer.Builder(context).build().also {
+                        player = it
+                        it.setPreloadConfiguration(ExoPlayer.PreloadConfiguration(3_000_000L))
+                    }
+                }
                 active.setVideoSurface(output.surface)
-                active.setPreloadConfiguration(ExoPlayer.PreloadConfiguration(3_000_000L))
                 active.addListener(object : Player.Listener {
                     override fun onRenderedFirstFrame() {
                         renderedFirstFrame = true
@@ -74,7 +91,17 @@ class LocalMediaQueueTest {
                         finished.countDown()
                     }
                 })
-                active.setMediaItems(items)
+                val manager = preloadManager
+                if (manager == null) {
+                    active.setMediaItems(items)
+                } else {
+                    val next = items[1]
+                    manager.add(next, 1)
+                    manager.setCurrentPlayingIndex(0)
+                    manager.invalidate()
+                    active.setMediaItem(items[0])
+                    active.addMediaSource(checkNotNull(manager.getMediaSource(next)))
+                }
                 active.prepare()
                 active.play()
             }
@@ -88,7 +115,11 @@ class LocalMediaQueueTest {
                     try {
                         player?.release()
                     } finally {
-                        reader?.close()
+                        try {
+                            preloadManager?.release()
+                        } finally {
+                            reader?.close()
+                        }
                     }
                 }
             } finally {
