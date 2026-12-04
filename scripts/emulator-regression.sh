@@ -41,9 +41,10 @@ test "$(adb shell settings get global airplane_mode_on | tr -d '\r')" = 1
     app/src/androidTest/assets/kiwi/*.mp4
 } 2>&1 | tee "$evidence/manifest.txt"
 
-bash gradlew --no-daemon testDebugUnitTest assembleDebug assembleDebugAndroidTest
+version_args=(-PappVersionName=1.0.0-rc1)
+bash gradlew --no-daemon "${version_args[@]}" testDebugUnitTest assembleDebug assembleDebugAndroidTest
 find app/build/outputs/apk/debug -type f -name '*.apk' -printf '%f %s bytes\n' | tee "$evidence/apk-size.txt"
-bash gradlew --no-daemon connectedDebugAndroidTest \
+bash gradlew --no-daemon "${version_args[@]}" connectedDebugAndroidTest \
   "-Pandroid.testInstrumentationRunnerArguments.class=$tests" \
   -Pandroid.testInstrumentationRunnerArguments.live=false
 
