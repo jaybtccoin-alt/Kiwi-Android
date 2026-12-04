@@ -14,6 +14,15 @@ tests=${tests%,}
 evidence=app/build/kiwi-emulator
 mkdir -p "$evidence"
 
+# A constrained guest can report boot completion before Telephony is registered.
+for attempt in {1..20}; do
+  if adb shell service check phone | tr -d '\r' | grep -q 'Service phone: found'; then
+    break
+  fi
+  sleep 2
+done
+adb shell service check phone | tr -d '\r' | grep 'Service phone: found'
+
 # The guest has no live accounts or network access during the selected tests.
 adb shell cmd connectivity airplane-mode enable
 adb shell svc wifi disable
