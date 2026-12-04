@@ -31,8 +31,17 @@ internal fun shouldLoadAhead(feed: FeedState, remaining: Int): Boolean =
         remaining <= LoadAheadItems
 
 /** The next covers below the visible position. [remaining] may include headers or a footer, which only shifts the window. */
-internal fun upcomingCovers(items: List<DramaCard>, remaining: Int): List<String> =
-    items.drop((items.size - remaining).coerceAtLeast(0)).take(PreloadCovers).map { it.cover }.filter { it.isNotBlank() }
+internal fun upcomingCovers(items: List<DramaCard>, remaining: Int): List<String> {
+    if (remaining <= 0 || items.isEmpty()) return emptyList()
+    val start = items.size - remaining.coerceAtMost(items.size)
+    val count = minOf(PreloadCovers, items.size - start)
+    return buildList(count) {
+        for (index in start until start + count) {
+            val cover = items[index].cover
+            if (cover.isNotBlank()) add(cover)
+        }
+    }
+}
 
 /**
  * Requests the next page as the visible position nears the end, so it is already in the list when the user gets

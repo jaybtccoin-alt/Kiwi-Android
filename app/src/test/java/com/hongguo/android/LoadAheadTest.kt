@@ -21,6 +21,15 @@ class LoadAheadTest {
         assertEquals("c0", upcomingCovers(items, 500).first())
     }
 
+    @Test fun coverWindowStaysBoundedAndHandlesEmptyOrExtremeOffsets() {
+        val items = (0 until 10000).map { DramaCard("$it", "剧", "c$it", 1, "") }
+        assertEquals((5000 until 5009).map { "c$it" }, upcomingCovers(items, 5000))
+        assertEquals(listOf("c9998", "c9999"), upcomingCovers(items, 2))
+        assertTrue(upcomingCovers(items, Int.MIN_VALUE).isEmpty())
+        assertTrue(upcomingCovers(emptyList(), Int.MAX_VALUE).isEmpty())
+        assertEquals((0 until 9).map { "c$it" }, upcomingCovers(items, Int.MAX_VALUE))
+    }
+
     @Test fun doesNotRequestWhileBusyFinishedEmptyOrFailed() {
         assertFalse(shouldLoadAhead(ready.copy(loadingMore = true), 0))
         assertFalse(shouldLoadAhead(ready.copy(loading = true), 0))
