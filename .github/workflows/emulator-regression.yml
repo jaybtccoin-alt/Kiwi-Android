@@ -3,7 +3,7 @@ name: Kiwi emulator regression
 on:
   workflow_dispatch:
   push:
-    branches: ['rnd/kiwi-managed-preload']
+    branches: ['rnd/kiwi-managed-preload-constrained']
   pull_request:
     branches: ['kiwi/v1']
     paths:
@@ -52,6 +52,8 @@ jobs:
           arch: x86_64
           target: google_apis
           profile: pixel_6
+          cores: 1
+          ram-size: 1536M
           disable-linux-hw-accel: false
           script: bash scripts/emulator-regression.sh
       - name: Upload emulator evidence

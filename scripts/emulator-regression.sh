@@ -32,6 +32,9 @@ test "$(adb shell settings get global airplane_mode_on | tr -d '\r')" = 1
   adb shell getprop ro.build.fingerprint
   adb shell wm size
   adb shell wm density
+  printf 'guest_cpu_count='
+  adb shell 'grep -c "^processor" /proc/cpuinfo'
+  adb shell 'grep "^MemTotal:" /proc/meminfo'
   printf 'network=airplane mode, Wi-Fi and mobile data disabled\n'
   printf 'cache=new emulator without snapshots\n'
   printf 'runs=1 regression suite; within-process queue experiment repeats=5 per design\n'
