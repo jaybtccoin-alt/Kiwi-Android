@@ -28,7 +28,9 @@ jobs:
           distribution: temurin
           java-version: '17'
       - name: Android SDK
-        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools platforms;android-36 build-tools;36.0.0"
       - name: Unit tests and debug build
         run: bash gradlew --no-daemon testDebugUnitTest assembleDebug
       - name: Report APK sizes
