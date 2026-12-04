@@ -24,7 +24,7 @@ PR 工作流使用 Ubuntu 24.04、JDK 17、Android SDK 36 和 x86_64 Google APIs
 
 ## T2 · 首页刷新与依赖实验
 
-`HongguoViewModel.requestHome` 在刷新时以空 `FeedState` 开始，通过 `homeVersion`、协程取消和 owner 对比阻止旧响应覆盖当前页面。`GuessFeedPager` 已将磁盘历史的读取和写入放到 `Dispatchers.IO`，并只继承相同 owner 的内存 ID。保留同 feed 同 owner 的可见数据是可测假设。测试应覆盖切换 feed 或 owner、过期请求、同 owner 刷新失败和重试，还要独立比较可见内容等待时间与列表重组。暂未更改生产逻辑。保留旧列表还会影响沉浸模式的预取和错误重试入口，须验证后再启用。已对照 [Media3 1.11.1 官方说明](https://developer.android.com/jetpack/androidx/releases/media3#1.11.1) 和官方 AAR，minCompileSdk 为 36，版本系列 minSdk 为 24，符合当前应用 compileSdk 36、minSdk 26。发布说明包含预热及 seek 修复。仍需独立编译、APK 体积对照、验证已调用的非稳定 API 及回归通过。
+`HongguoViewModel.requestHome` 在刷新时以空 `FeedState` 开始，通过 `homeVersion`、协程取消和 owner 对比阻止旧响应覆盖当前页面。`GuessFeedPager` 已将磁盘历史的读取和写入放到 `Dispatchers.IO`，并只继承相同 owner 的内存 ID。保留同 feed 同 owner 的可见数据是可测假设。测试应覆盖切换 feed 或 owner、过期请求、同 owner 刷新失败和重试，还要独立比较可见内容等待时间与列表重组。暂未更改生产逻辑。保留旧列表还会影响沉浸模式的预取和错误重试入口，须验证后再启用。已对照 [Media3 1.11.1 官方说明](https://developer.android.com/jetpack/androidx/releases/media3#1.11.1) 和官方 AAR，核查的 common、datasource、exoplayer 和 ui 四个 AAR 的 minCompileSdk 为 36、manifest minSdkVersion 为 23，符合应用的 compileSdk 36、minSdk 26。发布说明包含预热及 seek 修复。仍需独立编译、APK 体积对照、验证已调用的非稳定 API 及回归通过。
 
 ## T3–T4 · 实验与验收
 
@@ -47,3 +47,40 @@ done
 - red SHA-256 `18189c5ebb977e5e47feed0d0ccf4b6dc92aec74e59983e5fba215707e54837a`
 
 Media3 1.11.1 版本变更已保存在独立实验分支 `rnd/kiwi-media3-1.11.1`（`009b514`），待完成与 1.8.0 的相同环境对照。
+
+### 基线报告与真机额度
+
+- [CI 47357244597](https://github.com/jaybtccoin-alt/Kiwi-Android/actions/runs/47357244597) 源码 `e80be9a`，Media3 1.8.0，JDK 17.0.21.1，Gradle 8.13，Android 36 Google APIs 镜像修订 7，模拟器 37.3.10，1080×2400、420 dpi，冷启动模拟器，关闭网络。单元测试 597 通过，0 失败、0 跳过。设备测试 31 通过，0 失败、1 跳过。跳过项为显式禁用的匿名在线漫画请求。合成媒体首帧及自动切集通过。调试 APK 27,309,254 字节。[XML、HTML 和清单](https://github.com/jaybtccoin-alt/Kiwi-Android/actions/runs/47357244597/artifacts/15852463421)
+- 冷、暖启动采样脚本只允许在一次性模拟器运行，先清空调试应用数据，保持飞行模式，并记录 `am start -W` 原始输出及暖启动前后的 PID。首次初始化样本丢弃。仅确认 Android 报告的实际状态后才归类。首个 Activity 展示时间不能代表首页内容加载或真机性能。
+- [Firebase Test Lab Spark 额度](https://firebase.google.com/docs/test-lab/usage-quotas-pricing) 每天最多 5 次物理设备和 10 次虚拟设备测试。当前会话没有可使用的 Firebase 项目或云真机连接，未创建项目、绑定账单或运行真机任务。
+
+### T2 · 缓存键分配实验
+
+在独立分支 `rnd/kiwi-recommendation-key` 的 `b6d1bfb` 复用现有小写十六进制编码，保留 SHA-256、UTF-8、历史键映射和写入语义。增加旧磁盘文件兼容用例，用固定数据验证旧 owner 读写、其他 owner 隔离及重启恢复。独立 JUnit 验证 4 项全通过。
+
+本地 Temurin 17.0.21.1 和 Kotlin 2.0.21 用 35 个合成 owner，两个版本均预热 10,000 次，然后交替顺序运行 9 组，每组 10,000 次。两者校验值一致。JVM 线程分配中位数从每次 19,112 字节到 624 字节，耗时中位数从 17.270 微秒到 0.359 微秒。基线耗时范围 9.385–45.713 微秒，候选 0.269–0.792 微秒。这只测缓存键计算，未包含磁盘 I/O，也没有测 Android 首页耗时。
+
+### 本地构建复核
+
+在工作区安装 Temurin 17、Android SDK 36、Build Tools 35.0.0/36.0.0 和 Gradle 8.13，使用工作区缓存和现有代理 CA。恢复编译环境后，本地基线一并通过 `testDebugUnitTest`、`assembleDebug`、`assembleDebugAndroidTest`。实际模拟器执行使用 GitHub CI。
+
+### 独立分支与回滚点
+
+| 试验 | 分支与运行 | 回滚或复核 |
+| --- | --- | --- |
+| 基线与启动采样 | [rnd/kiwi-t0-t4](https://github.com/jaybtccoin-alt/Kiwi-Android/tree/rnd/kiwi-t0-t4) · [启动采样 CI](https://github.com/jaybtccoin-alt/Kiwi-Android/actions/runs/47358384472) | 回滚 `4e25741` 可单独移除启动采样。基线生产源码为 `3b08284`。 |
+| Media3 升级 | [rnd/kiwi-media3-1.11.1](https://github.com/jaybtccoin-alt/Kiwi-Android/tree/rnd/kiwi-media3-1.11.1) · [CI](https://github.com/jaybtccoin-alt/Kiwi-Android/actions/runs/47357812379) | 四个 AAR 总下载体积 2,714,233 → 2,853,474 字节，未含其余传递依赖。javap 核查了队列预加载、帧监听和 PlayerView 主要方法签名。CI 首次下载 Maven 依赖收到 HTTP 429，已提交一次重试。回滚点 `009b514`。 |
+| 队列 A/C | [rnd/kiwi-managed-preload](https://github.com/jaybtccoin-alt/Kiwi-Android/tree/rnd/kiwi-managed-preload) · [CI](https://github.com/jaybtccoin-alt/Kiwi-Android/actions/runs/47357810077) | 同一模拟器、两种策略各 5 组，交替顺序。统计 prepare 到首帧、prepare 到自动切集事件以及首帧后进入缓冲的次数。切集事件时刻不能代替第二段的实际首帧。试验代码位于测试 APK。 |
+| 缓存键 | [rnd/kiwi-recommendation-key](https://github.com/jaybtccoin-alt/Kiwi-Android/tree/rnd/kiwi-recommendation-key) · [CI](https://github.com/jaybtccoin-alt/Kiwi-Android/actions/runs/47358999249) | 生产变更和兼容性测试同在 `b6d1bfb`，独立回滚该提交即可。 |
+
+### A/C 结果与决定
+
+[CI 47357810077](https://github.com/jaybtccoin-alt/Kiwi-Android/actions/runs/47357810077) 单元 597 通过，模拟器 31 通过、1 跳过，0 失败。两种队列均完成本地视频和自动切集，各 5 次。每次观察到的再缓冲事件均为 0。A 的首帧中位数为 46.77 ms，范围 34.93–453.28 ms。C 的首帧中位数为 50.15 ms，范围 43.35–54.39 ms。A 碰到本进程首次初始化，第一条样本不能用作两种队列的冷启动比较。小样本、低码率素材和事件起点限制了结论，未计算 P95。
+
+本轮保留生产 A。C 存为测试原型，当前数据未显示可复现收益。B 缺少已定位的生命周期瓶颈，D 缺少双解码器、峰值内存和受限设备预算证据，暂不进入生产架构实验。真实第二段首帧、帧时序、解码器峰值及快速导航取消仍需要更长素材、独立冷启动样本和受限设备对照。[原始样本、回归报告与清单](https://github.com/jaybtccoin-alt/Kiwi-Android/actions/runs/47357810077/artifacts/15851389656)
+
+### 启动基线结果
+
+[CI 47358384472](https://github.com/jaybtccoin-alt/Kiwi-Android/actions/runs/47358384472) 的 Android 回归再次通过，调试 APK 为 27,309,254 字节。离线模拟器每种启动状态各取得 5 个有效样本。冷启动中位数 1,796 ms，范围 1,561–2,217 ms。暖启动中位数 1,094 ms，范围 499–1,207 ms，五次均复用原进程。样本量只报告中位数与范围，尚无真机结论。[原始采样与测试报告](https://github.com/jaybtccoin-alt/Kiwi-Android/actions/runs/47358384472/artifacts/15852804001)
+
+将已通过兼容性单测的缓存键优化提交到草稿 PR，供整体验证。Media3 版本和播放器架构继续独立评估。
