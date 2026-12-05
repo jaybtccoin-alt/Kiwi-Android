@@ -49,8 +49,15 @@ bash gradlew --no-daemon "${version_args[@]}" connectedDebugAndroidTest \
   "-Pandroid.testInstrumentationRunnerArguments.class=$tests" \
   -Pandroid.testInstrumentationRunnerArguments.live=false
 
-# The offline HomeRegressionTest captures the same fixture it asserts on.
-adb pull /sdcard/Android/data/com.hongguo.android/files/home-regression-warm.png "$evidence/home-regression-warm.png"
+# Gradle removes test packages at the end of connectedDebugAndroidTest.
+# Reinstall these same APKs and rerun the offline screenshot fixture before collection.
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+adb shell am instrument -w -r \
+  -e class 'com.hongguo.android.HomeRegressionTest#warmBannerDoesNotRepeatInThePosterGrid' \
+  com.hongguo.android.test/com.hongguo.android.HongguoTestRunner | tee "$evidence/screenshot-test.txt"
+grep -F 'OK (1 test)' "$evidence/screenshot-test.txt"
+adb exec-out run-as com.hongguo.android cat files/home-regression-warm.png >"$evidence/home-regression-warm.png"
 python3 - "$evidence/home-regression-warm.png" <<'PNG'
 from pathlib import Path
 import struct
