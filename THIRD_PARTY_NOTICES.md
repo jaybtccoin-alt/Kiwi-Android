@@ -186,3 +186,7 @@ Android 0.8.6 的分集请求格式和响应解析参考 [Amor5207/lvguo-core 1.
 ## 官网访客播放器
 
 官网访客分集校验和片源解析移植自 OOIUa/hongguo-ios 的 `PublicEpisodeSource.swift`（GPL-3.0-only），其公开片源流程参考 jackotom/hongguo-drama v8.0 的 `src/native/hongguo.js`（GPL-3.0）。Android 实现沿用分集开放范围和媒体域名检查，通过独立的匿名 HTTP 客户端读取网页数据。[iOS 源码](https://github.com/OOIUa/hongguo-ios/blob/665868b5275b7d7c02767a32f30a5670a5e71efa/Sources/Networking/PublicEpisodeSource.swift) · [桌面端源码](https://github.com/jackotom/hongguo-drama/blob/8d14d07b3aaf99ecbe6b3ecb8ba2d0308261845d/src/native/hongguo.js)
+
+## 开心果 Android
+
+封面预取参考 `kadaliao/kaixinguo-android` v0.11.0，提交 `3e32cb07becf161a947e4702868a8767eacfd7e8` 中的 `covers/CoverStore.kt`。Kiwi 将该文件的有界并发策略应用于现有 Coil 预取，沿用原有缓存和图片 URL。版权 © 2026 Kada Liao，MIT 许可见 `app/src/main/assets/licenses/kaixinguo-android-MIT.txt`。

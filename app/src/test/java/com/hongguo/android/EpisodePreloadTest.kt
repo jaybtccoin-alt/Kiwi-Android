@@ -7,6 +7,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -39,6 +40,17 @@ class EpisodePreloadTest {
         assertEquals(1, requests)
         assertEquals(0, warmups)
         assertTrue(released.isEmpty())
+    }
+
+    @Test fun switchingFallsBackAfterTheWaitBudgetAndReleasesALateSource() = runTest {
+        preload.start(this, {
+            try { awaitCancellation() } catch (_: CancellationException) { video }
+        }) { _, _ -> error("expired preload must not warm") }
+        val foreground = async { preload.awaitVideo(waitMillis = 50) }
+        advanceTimeBy(50)
+        assertNull(foreground.await())
+        runCurrent()
+        assertEquals(listOf(video), released)
     }
 
     @Test fun readySourceTransfersImmediatelyWhileWarmupIsBlocked() = runTest {

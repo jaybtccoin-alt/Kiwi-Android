@@ -18,6 +18,11 @@ import androidx.compose.ui.unit.dp
 import coil.imageLoader
 import coil.request.CachePolicy
 import coil.request.ImageRequest
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 
 /** How many grid items may remain below the viewport before the next page is requested. */
 internal const val LoadAheadItems = 12
@@ -67,11 +72,21 @@ internal fun CoverPreloadEffect(items: List<DramaCard>, lastVisibleIndex: () -> 
     val context = LocalContext.current
     val currentItems by rememberUpdatedState(items)
     LaunchedEffect(Unit) {
-        val requested = HashSet<String>()
-        snapshotFlow { upcomingCovers(currentItems, totalItems() - 1 - lastVisibleIndex()) }.collect { covers ->
-            covers.filter(requested::add).forEach { cover ->
-                context.imageLoader.enqueue(ImageRequest.Builder(context).data(cover).size(240)
-                    .memoryCachePolicy(CachePolicy.DISABLED).build())
+        // CoverStore in kaixinguo-android bounds parallel cover work. Keep Coil's
+        // existing cache and cancel speculative requests when the window moves.
+        val slots = Semaphore(3)
+        snapshotFlow { upcomingCovers(currentItems, totalItems() - 1 - lastVisibleIndex()) }.collectLatest { covers ->
+            coroutineScope {
+                for (cover in covers.distinct()) {
+                    launch {
+                        slots.withPermit {
+                            context.imageLoader.execute(
+                                ImageRequest.Builder(context).data(cover).size(240)
+                                    .memoryCachePolicy(CachePolicy.DISABLED).build()
+                            )
+                        }
+                    }
+                }
             }
         }
     }

@@ -320,7 +320,10 @@ internal fun rememberVideoPlayback(
                         updateSnapshot(active)
                         when (playbackState) {
                             Player.STATE_BUFFERING -> model.onPlaybackStatus(slot.video.episodeId, slot.video.requestId, "正在缓冲")
-                            Player.STATE_READY -> model.onPlaybackStatus(slot.video.episodeId, slot.video.requestId, if (active.isPlaying) "正在播放" else "已暂停")
+                            Player.STATE_READY -> {
+                                model.onPlayerReady(slot.video.episodeId, slot.video.requestId)
+                                model.onPlaybackStatus(slot.video.episodeId, slot.video.requestId, if (active.isPlaying) "正在播放" else "已暂停")
+                            }
                             Player.STATE_ENDED -> model.onPlaybackEnded(slot.video.episodeId, slot.video.requestId,
                                 if (duration > 0) duration else slots.currentDurationMs)
                         }

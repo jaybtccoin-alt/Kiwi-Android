@@ -3,9 +3,12 @@ package com.hongguo.android
 import com.hongguo.api.service.ProgressiveMedia
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.selects.onTimeout
+import kotlinx.coroutines.selects.select
 
 /** One next-episode source. The player can take ownership as soon as resolution finishes. */
 internal class EpisodePreload(val episodeId: String, private val release: (PreparedVideo) -> Unit) {
@@ -51,10 +54,14 @@ internal class EpisodePreload(val episodeId: String, private val release: (Prepa
 
     fun takeReady(): PreparedVideo? = source.tryReceive().getOrNull()?.also { discard() }
 
-    suspend fun awaitVideo(): PreparedVideo? {
+    @OptIn(ExperimentalCoroutinesApi::class)
+    suspend fun awaitVideo(waitMillis: Long = 350): PreparedVideo? {
         warmAllowed = false
         try {
-            return source.receiveCatching().getOrNull()
+            return select {
+                source.onReceiveCatching { it.getOrNull() }
+                onTimeout(waitMillis) { null }
+            }
         } finally {
             discard()
         }
