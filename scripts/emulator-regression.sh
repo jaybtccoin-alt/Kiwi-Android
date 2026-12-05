@@ -3,6 +3,7 @@ set -euo pipefail
 
 classes=(
   HomeRegressionTest
+  NavigationFlowTest
   EpisodeLoadingIndicatorTest
   LocalMediaQueueTest
   PlayerControlsTest
@@ -37,12 +38,12 @@ test "$(adb shell settings get global airplane_mode_on | tr -d '\r')" = 1
   printf 'regression suites=1, startup requests=5 cold and 5 warm\n'
   printf 'tests=%s\n' "$tests"
   sha256sum app/build.gradle.kts build.gradle.kts gradle/wrapper/gradle-wrapper.properties \
-    app/src/androidTest/java/com/hongguo/android/{HomeRegressionTest,EpisodeLoadingIndicatorTest,LocalMediaQueueTest,PlayerControlsTest,PlayerHoldSpeedGestureTest}.kt \
+    app/src/androidTest/java/com/hongguo/android/{HomeRegressionTest,NavigationFlowTest,EpisodeLoadingIndicatorTest,LocalMediaQueueTest,PlayerControlsTest,PlayerHoldSpeedGestureTest}.kt \
     app/src/androidTest/assets/kiwi/*.mp4
 } 2>&1 | tee "$evidence/manifest.txt"
 
 version_args=(-PappVersionName=1.0.0-rc1)
-bash gradlew --no-daemon "${version_args[@]}" testDebugUnitTest assembleDebug assembleDebugAndroidTest
+bash gradlew --no-daemon "${version_args[@]}" testDebugUnitTest assembleDebug assembleDebugAndroidTest lintDebug
 find app/build/outputs/apk/debug -type f -name '*.apk' -printf '%f %s bytes\n' | tee "$evidence/apk-size.txt"
 bash gradlew --no-daemon "${version_args[@]}" connectedDebugAndroidTest \
   "-Pandroid.testInstrumentationRunnerArguments.class=$tests" \
