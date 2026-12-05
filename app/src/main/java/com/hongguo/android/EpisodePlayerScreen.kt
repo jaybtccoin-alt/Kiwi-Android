@@ -759,6 +759,8 @@ private fun EpisodePager(state: HongguoUiState, model: HongguoViewModel, detail:
                 TextButton(onClick = { showSpeed = !showSpeed; if (showSpeed) showQuality = false }, modifier = Modifier.testTag("player_speed")
                     .onGloballyPositioned { speedAnchor = it.boundsInRoot() }
                     .semantics { contentDescription = "播放速度，当前${playbackSpeedLabel(state.playbackSpeed)}" }) {
+                    Icon(AppIcons.Speed, null, tint = Color.White, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(4.dp))
                     Text("倍速 ${playbackSpeedLabel(state.playbackSpeed)}",
                         color = Color.White, fontSize = 13.sp,
                         fontWeight = FontWeight.Medium)

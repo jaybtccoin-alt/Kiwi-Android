@@ -305,6 +305,17 @@ internal object AppIcons {
         }
     }
 
+    val Fullscreen: ImageVector by lazy {
+        icon("Fullscreen") {
+            strokePath(width = 1.9f) {
+                moveTo(4.2f, 9.2f); lineTo(4.2f, 5.9f); quadTo(4.2f, 4.2f, 5.9f, 4.2f); lineTo(9.2f, 4.2f)
+                moveTo(14.8f, 4.2f); lineTo(18.1f, 4.2f); quadTo(19.8f, 4.2f, 19.8f, 5.9f); lineTo(19.8f, 9.2f)
+                moveTo(19.8f, 14.8f); lineTo(19.8f, 18.1f); quadTo(19.8f, 19.8f, 18.1f, 19.8f); lineTo(14.8f, 19.8f)
+                moveTo(9.2f, 19.8f); lineTo(5.9f, 19.8f); quadTo(4.2f, 19.8f, 4.2f, 18.1f); lineTo(4.2f, 14.8f)
+            }
+        }
+    }
+
     val FullscreenExit: ImageVector by lazy {
         icon("FullscreenExit") {
             strokePath(width = 1.9f) {
@@ -312,23 +323,6 @@ internal object AppIcons {
                 moveTo(19.8f, 9.2f); lineTo(16.6f, 9.2f); quadTo(14.8f, 9.2f, 14.8f, 7.4f); lineTo(14.8f, 4.2f)
                 moveTo(4.2f, 14.8f); lineTo(7.4f, 14.8f); quadTo(9.2f, 14.8f, 9.2f, 16.6f); lineTo(9.2f, 19.8f)
                 moveTo(19.8f, 14.8f); lineTo(16.6f, 14.8f); quadTo(14.8f, 14.8f, 14.8f, 16.6f); lineTo(14.8f, 19.8f)
-            }
-        }
-    }
-
-    val ScreenRotation: ImageVector by lazy {
-        icon("ScreenRotation") {
-            strokePath {
-                roundedPolygon(
-                    listOf(10.5f to 5.6f, 18.4f to 13.5f, 13.5f to 18.4f, 5.6f to 10.5f),
-                    cornerRadius = { 1.6f },
-                )
-                moveTo(15.2f, 3.8f)
-                arcTo(8.8f, 8.8f, 0f, false, true, 20.4f, 10.0f)
-                moveTo(20.7f, 7.3f); lineTo(20.5f, 10.2f); lineTo(17.7f, 9.4f)
-                moveTo(8.8f, 20.2f)
-                arcTo(8.8f, 8.8f, 0f, false, true, 3.6f, 14.0f)
-                moveTo(3.3f, 16.7f); lineTo(3.5f, 13.8f); lineTo(6.3f, 14.6f)
             }
         }
     }
@@ -450,6 +444,18 @@ internal object AppIcons {
                     cornerRadius = { 0.7f },
                 )
             }
+        }
+    }
+
+    val Speed: ImageVector by lazy {
+        icon("Speed") {
+            strokePath {
+                moveTo(4.4f, 16.9f)
+                arcTo(7.6f, 7.6f, 0f, false, true, 19.6f, 16.9f)
+                moveTo(12f, 16.2f)
+                lineTo(15.9f, 10.4f)
+            }
+            fillPath { circle(12f, 16.6f, 1.5f) }
         }
     }
 

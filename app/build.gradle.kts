@@ -19,7 +19,11 @@ android {
     }
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // Keep the shrink trial opt-in until the signed runtime regression passes.
+            val shrink = providers.gradleProperty("kiwiShrinkRelease").map(String::toBoolean).orElse(false)
+            isMinifyEnabled = shrink.get()
+            isShrinkResources = shrink.get()
+            if (isMinifyEnabled) proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
         }
     }
     compileOptions {

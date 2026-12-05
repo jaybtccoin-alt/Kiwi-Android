@@ -35,11 +35,15 @@ class HomeRegressionTest {
             compose.onNodeWithTag("home_featured").assertTextContains(cards[0].title)
             compose.onNodeWithTag("home_result_0").assertTextContains(cards[1].title)
             compose.onAllNodesWithText(cards[0].title).assertCountEquals(1)
-            instrumentation.uiAutomation.takeScreenshot()?.let { bitmap ->
-                context.getExternalFilesDir(null)?.resolve("home-regression-warm.png")?.outputStream()?.use {
-                    bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+            val screenshot = requireNotNull(instrumentation.uiAutomation.takeScreenshot()) {
+                "The offline home fixture could not be captured"
+            }
+            try {
+                context.filesDir.resolve("home-regression-warm.png").outputStream().use {
+                    assertTrue(screenshot.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
                 }
-                bitmap.recycle()
+            } finally {
+                screenshot.recycle()
             }
         } finally { instrumentation.runOnMainSync { store.clear() } }
     }

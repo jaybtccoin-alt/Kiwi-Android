@@ -87,7 +87,7 @@ internal fun FullScreenWatchButton(onClick: () -> Unit, modifier: Modifier = Mod
     Surface(onClick = onClick, color = Color.White.copy(alpha = .14f), contentColor = Color.White, shape = RoundedCornerShape(8.dp),
         modifier = modifier.testTag("player_full_screen").semantics { role = Role.Button; contentDescription = "全屏观看" }) {
         Row(Modifier.padding(horizontal = 13.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(AppIcons.ScreenRotation, null, modifier = Modifier.size(17.dp))
+            Icon(AppIcons.Fullscreen, null, modifier = Modifier.size(17.dp))
             Spacer(Modifier.width(6.dp))
             Text("全屏观看", fontSize = 13.sp, fontWeight = FontWeight.Medium)
         }

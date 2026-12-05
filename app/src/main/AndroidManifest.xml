@@ -11,7 +11,7 @@
         android:banner="@drawable/tv_banner"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
-        android:label="红果独立版"
+        android:label="猕猴桃"
         android:supportsRtl="true"
         android:theme="@style/Theme.Hongguo"
         android:usesCleartextTraffic="false">

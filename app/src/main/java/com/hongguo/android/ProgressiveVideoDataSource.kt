@@ -1,6 +1,7 @@
 package com.hongguo.android
 
 import android.net.Uri
+import android.os.SystemClock
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
@@ -10,6 +11,7 @@ import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSourceException
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.FileDataSource
+import androidx.media3.datasource.TransferListener
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import com.hongguo.api.service.ProgressiveMedia
@@ -17,6 +19,7 @@ import java.io.EOFException
 import java.io.File
 import java.io.IOException
 import java.io.InterruptedIOException
+import java.util.concurrent.atomic.AtomicBoolean
 
 /** Reads the decrypted virtual MP4; the owning ViewModel retains the shared download session. */
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
@@ -144,7 +147,10 @@ class VideoSourceHandle internal constructor(
 
 /** The URI contains no upstream address, authorization data, or content identifier. */
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
-fun videoSourceHandleFor(video: PreparedVideo): VideoSourceHandle {
+fun videoSourceHandleFor(
+    video: PreparedVideo,
+    onFirstByte: ((Long) -> Unit)? = null,
+): VideoSourceHandle {
     val session = video.session
     val factory: DataSource.Factory
     val cancelReads: () -> Unit
@@ -167,7 +173,19 @@ fun videoSourceHandleFor(video: PreparedVideo): VideoSourceHandle {
         .setUri(uri)
         .setMimeType(MimeTypes.VIDEO_MP4)
         .build()
-    return VideoSourceHandle(ProgressiveMediaSource.Factory(factory).createMediaSource(item), cancelReads, hasFailure)
+    val observedFactory = if (onFirstByte == null) factory else {
+        val seen = AtomicBoolean()
+        val listener = object : TransferListener {
+            override fun onTransferInitializing(source: DataSource, dataSpec: DataSpec, isNetwork: Boolean) = Unit
+            override fun onTransferStart(source: DataSource, dataSpec: DataSpec, isNetwork: Boolean) = Unit
+            override fun onTransferEnd(source: DataSource, dataSpec: DataSpec, isNetwork: Boolean) = Unit
+            override fun onBytesTransferred(source: DataSource, dataSpec: DataSpec, isNetwork: Boolean, bytesTransferred: Int) {
+                if (bytesTransferred > 0 && seen.compareAndSet(false, true)) onFirstByte(SystemClock.elapsedRealtime())
+            }
+        }
+        DataSource.Factory { factory.createDataSource().also { it.addTransferListener(listener) } }
+    }
+    return VideoSourceHandle(ProgressiveMediaSource.Factory(observedFactory).createMediaSource(item), cancelReads, hasFailure)
 }
 
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)

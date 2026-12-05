@@ -236,6 +236,9 @@ class HongguoViewModel(application: Application) : AndroidViewModel(application)
         var rendered: Boolean = false,
         var watchState: EpisodeWatchState = EpisodeWatchState.WATCHING,
         var durationMs: Long = 0,
+        val selectedAtMs: Long? = null,
+        var playerReadyLogged: Boolean = false,
+        var renderedFrameLogged: Boolean = false,
     )
     private val accountPlaybacks = LinkedHashMap<Long, AccountPlayback>()
     private var lastRenderedRequest: Long? = null
@@ -934,6 +937,7 @@ class HongguoViewModel(application: Application) : AndroidViewModel(application)
 
     fun playEpisode(position: Int, restart: Boolean = false, resumeOverrideMs: Long? = null, automatic: Boolean = false,
                     playWhenReady: Boolean = true) {
+        val selectedAtMs = if (BuildConfig.DEBUG) android.os.SystemClock.elapsedRealtime() else null
         val current = state.value
         val detail = current.detail ?: return
         val episode = detail.episodes.getOrNull(position) ?: return
@@ -966,7 +970,8 @@ class HongguoViewModel(application: Application) : AndroidViewModel(application)
             else -> null
         }
         accountPlaybacks[requestId] = AccountPlayback(
-            LibraryEntry(cardFor(detail), episode.id, episode.index), historyOwner, library.forHistoryOwner(historyOwner), uploadOwner)
+            LibraryEntry(cardFor(detail), episode.id, episode.index), historyOwner, library.forHistoryOwner(historyOwner),
+            uploadOwner, selectedAtMs = selectedAtMs)
         while (accountPlaybacks.size > 16) accountPlaybacks.remove(accountPlaybacks.keys.first())
         val checkpoint = visibleHistoryFor(detail.id, historyOwner)?.let { historyResume(detail.episodes, it) }
         val savedPosition = if (restart || automatic) 0 else resumeOverrideMs ?: checkpoint?.takeIf { it.episodePosition == position }?.positionMs
@@ -981,10 +986,14 @@ class HongguoViewModel(application: Application) : AndroidViewModel(application)
         }
         releaseVideo(staleQueued)
         releaseVideo(current.video)
-        if (readyVideo != null) return
+        if (readyVideo != null) {
+            logPlaybackTiming(requestId, if (reusedQueued != null) "queued_source" else "ready_preload")
+            return
+        }
         mediaJob = viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
             try {
-                val prepared = preload?.awaitVideo() ?: repository.prepare(episode, detail.id, quality = current.playbackQuality) { stage, done, total ->
+                val preloaded = preload?.awaitVideo()
+                val prepared = preloaded ?: repository.prepare(episode, detail.id, quality = current.playbackQuality) { stage, done, total ->
                     if (version == mediaVersion) mutableState.update {
                         it.copy(preparationStage = stage, preparationDone = done, preparationTotal = total)
                     }
@@ -993,12 +1002,20 @@ class HongguoViewModel(application: Application) : AndroidViewModel(application)
                     releaseVideo(prepared)
                     return@launch
                 }
+                logPlaybackTiming(requestId, when {
+                    preloaded != null -> "joined_preload"
+                    preload != null -> "foreground_after_preload"
+                    else -> "foreground_source"
+                })
                 mutableState.update { it.copy(video = prepared.copy(requestId = requestId), preparing = false, playbackStatus = "正在载入播放器") }
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
-                if (version == mediaVersion) mutableState.update {
-                    it.copy(preparing = false, playbackError = readableFailure(error, "准备播放"), playbackStatus = "")
+                if (version == mediaVersion) {
+                    logPlaybackTiming(requestId, "source_error")
+                    mutableState.update {
+                        it.copy(preparing = false, playbackError = readableFailure(error, "准备播放"), playbackStatus = "")
+                    }
                 }
             }
         }
@@ -1218,6 +1235,36 @@ class HongguoViewModel(application: Application) : AndroidViewModel(application)
 
     fun onPlaybackStatus(episodeId: String, requestId: Long, status: String) {
         if (isCurrentVideo(episodeId, requestId)) mutableState.update { it.copy(playbackStatus = status) }
+    }
+
+    private fun logPlaybackTiming(
+        requestId: Long,
+        stage: String,
+        atMs: Long = android.os.SystemClock.elapsedRealtime(),
+    ) {
+        val start = accountPlaybacks[requestId]?.selectedAtMs ?: return
+        val elapsedMs = atMs - start
+        android.util.Log.d("KiwiPlayback", "stage=$stage elapsedMs=$elapsedMs")
+    }
+
+    fun onFirstMediaByte(requestId: Long, atMs: Long) {
+        if (state.value.video?.requestId == requestId) logPlaybackTiming(requestId, "first_media_byte", atMs)
+    }
+
+    fun onRenderedFrame(episodeId: String, requestId: Long) {
+        if (!BuildConfig.DEBUG || !isCurrentVideo(episodeId, requestId)) return
+        val playback = accountPlaybacks[requestId] ?: return
+        if (playback.renderedFrameLogged) return
+        playback.renderedFrameLogged = true
+        logPlaybackTiming(requestId, "first_rendered_frame")
+    }
+
+    fun onPlayerReady(episodeId: String, requestId: Long) {
+        if (!BuildConfig.DEBUG || !isCurrentVideo(episodeId, requestId)) return
+        val playback = accountPlaybacks[requestId] ?: return
+        if (playback.playerReadyLogged) return
+        playback.playerReadyLogged = true
+        logPlaybackTiming(requestId, "player_ready")
     }
 
     fun onFirstFrame(episodeId: String, requestId: Long) {
