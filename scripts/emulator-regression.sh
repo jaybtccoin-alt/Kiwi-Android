@@ -49,6 +49,23 @@ bash gradlew --no-daemon "${version_args[@]}" connectedDebugAndroidTest \
   "-Pandroid.testInstrumentationRunnerArguments.class=$tests" \
   -Pandroid.testInstrumentationRunnerArguments.live=false
 
+# The offline HomeRegressionTest captures the same fixture it asserts on.
+adb pull /sdcard/Android/data/com.hongguo.android/files/home-regression-warm.png "$evidence/home-regression-warm.png"
+python3 - "$evidence/home-regression-warm.png" <<'PNG'
+from pathlib import Path
+import struct
+import sys
+
+with Path(sys.argv[1]).open("rb") as screenshot:
+    header = screenshot.read(24)
+if header[:8] != b"\x89PNG\r\n\x1a\n" or header[12:16] != b"IHDR":
+    raise SystemExit("Home regression screenshot is missing or invalid")
+width, height = struct.unpack(">II", header[16:24])
+if width < 320 or height < 320:
+    raise SystemExit("Home regression screenshot has unexpected dimensions")
+print(f"Home regression screenshot: {width}x{height}")
+PNG
+
 # Startup timing is diagnostic and must not fail a passing regression suite.
 bash scripts/emulator-startup-samples.sh "$evidence" ||
   printf 'Startup sampling did not complete. See the run output.\n' >&2
