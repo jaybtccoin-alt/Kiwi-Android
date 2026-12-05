@@ -108,8 +108,8 @@ import com.hongguo.account.AccountViewModel
  * ------------------------------------------------------------------------------------------- */
 
 private val Gold = Color(0xFFFFC56B)
-private val CoralGlow = Color(0xFFFF805F)
-private val WarmPeach = Color(0xFFFFD0B8)
+private val LimeGlow = Color(0xFFBCD96E)
+private val PaleLime = Color(0xFFDCEBB8)
 private val FeedTextShadow = Shadow(color = Color.Black.copy(alpha = 0.65f), offset = Offset(0f, 2f), blurRadius = 8f)
 
 @Composable
@@ -187,7 +187,7 @@ internal fun ImmersiveHome(state: HongguoUiState, model: HongguoViewModel, railC
             }
             // 竖屏保留 tab 下划线；横屏不画：下划线离文字太远，而且压在画面上显乱。
             val tabs = rememberTabIndicator()
-            Row(Modifier.weight(1f).then(if (wide) Modifier else Modifier.slidingIndicator(tabs, state.homeFeed, CoralGlow)),
+            Row(Modifier.weight(1f).then(if (wide) Modifier else Modifier.slidingIndicator(tabs, state.homeFeed, LimeGlow)),
                 horizontalArrangement = Arrangement.spacedBy(22.dp, Alignment.CenterHorizontally),
                 verticalAlignment = Alignment.Bottom) {
                 listOf(HomeFeed.LATEST to "最新", HomeFeed.COMIC to "漫剧", HomeFeed.GUESS to "推荐").forEach { (feed, label) ->
@@ -233,7 +233,7 @@ private fun ImmersiveFeedPage(card: DramaCard, page: Int, favorite: Boolean, wat
             Row(Modifier.clip(RoundedCornerShape(50)).background(Color.Black.copy(alpha = .58f))
                 .border(0.75.dp, Color.White.copy(alpha = .18f), RoundedCornerShape(50))
                 .padding(horizontal = 13.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(AppIcons.FastForward, null, Modifier.size(16.dp), tint = CoralGlow)
+                Icon(AppIcons.FastForward, null, Modifier.size(16.dp), tint = LimeGlow)
                 Text(" 2× 临时加速中", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             }
         }
@@ -309,12 +309,12 @@ private fun FeedStatusPill(card: DramaCard, preview: FeedPreviewUi?, watchedEpis
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Box(Modifier.size(6.dp).clip(CircleShape).background(if (ended) Gold else CoralGlow))
+        Box(Modifier.size(6.dp).clip(CircleShape).background(if (ended) Gold else LimeGlow))
         Text(statusText, color = Color.White.copy(alpha = 0.92f), fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
             maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (heat.isNotBlank()) {
             Text("|", color = Color.White.copy(alpha = 0.4f), fontSize = 10.sp)
-            Text("${heat}热播", color = WarmPeach, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            Text("${heat}热播", color = PaleLime, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
         }
     }
 }
@@ -415,7 +415,7 @@ private fun FeedPlayButton(card: DramaCard, page: Int, preview: FeedPreviewUi?, 
         },
         shape = shape,
         color = if (next != null) Orange else Color.White.copy(alpha = 0.16f),
-        border = BorderStroke(0.75.dp, if (next != null) Color(0xFFFFC58A).copy(alpha = 0.45f) else Color.White.copy(alpha = 0.22f)),
+        border = BorderStroke(0.75.dp, if (next != null) Color(0xFFD3E69A).copy(alpha = 0.45f) else Color.White.copy(alpha = 0.22f)),
         modifier = modifier
             .height(height)
             .graphicsLayer { scaleX = scale; scaleY = scale }
@@ -431,9 +431,9 @@ private fun FeedPlayButton(card: DramaCard, page: Int, preview: FeedPreviewUi?, 
                         .background(
                             Brush.horizontalGradient(
                                 listOf(
-                                    Color(0xFFC94426).copy(alpha = 0.46f),
-                                    CoralGlow.copy(alpha = 0.68f),
-                                    Color(0xFFFFD099).copy(alpha = 0.76f),
+                                    Color(0xFF7E9C2E).copy(alpha = 0.46f),
+                                    LimeGlow.copy(alpha = 0.68f),
+                                    Color(0xFFE3F0B4).copy(alpha = 0.76f),
                                 )
                             )
                         ),
@@ -442,16 +442,18 @@ private fun FeedPlayButton(card: DramaCard, page: Int, preview: FeedPreviewUi?, 
             AnimatedContent(next, transitionSpec = {
                 (slideInVertically { it } + fadeIn()).togetherWith(slideOutVertically { -it } + fadeOut())
             }, label = "immersive_play_label") { target ->
+                // The lime accent fill carries dark ink; the translucent idle fill keeps white over the video.
+                val contentColor = if (target != null) OnOrange else Color.White
                 Row(
                     modifier = Modifier.padding(horizontal = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Center,
                 ) {
-                    Icon(if (target != null) AppIcons.SkipNext else AppIcons.Play, null, Modifier.size(18.dp), tint = Color.White)
+                    Icon(if (target != null) AppIcons.SkipNext else AppIcons.Play, null, Modifier.size(18.dp), tint = contentColor)
                     Spacer(Modifier.width(6.dp))
-                    Text(if (target != null) "继续播放" else "立即播放", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
-                    if (target != null) Text(" · 第 ${target.index} 集", fontSize = 13.sp, color = Color.White.copy(alpha = .88f))
-                    else if (totalEpisodes > 0) Text(" · 全 $totalEpisodes 集", fontSize = 13.sp, color = Color.White.copy(alpha = .8f))
+                    Text(if (target != null) "继续播放" else "立即播放", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = contentColor)
+                    if (target != null) Text(" · 第 ${target.index} 集", fontSize = 13.sp, color = contentColor.copy(alpha = .88f))
+                    else if (totalEpisodes > 0) Text(" · 全 $totalEpisodes 集", fontSize = 13.sp, color = contentColor.copy(alpha = .8f))
                 }
             }
         }

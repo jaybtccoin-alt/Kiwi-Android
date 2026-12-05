@@ -136,7 +136,7 @@ private fun DanmakuChoiceRow(label: String, labels: List<String>, selected: Int,
                     .selectable(selected = active, enabled = enabled, role = Role.RadioButton) { onSelect(index) },
                     contentAlignment = Alignment.Center) {
                     Text(text, color = when {
-                        active -> Color.White
+                        active -> OnOrange
                         enabled -> Color.White.copy(alpha = .72f)
                         else -> Color.White.copy(alpha = .32f)
                     }, fontSize = 12.sp, fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
