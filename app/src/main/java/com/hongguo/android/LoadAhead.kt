@@ -18,8 +18,7 @@ import androidx.compose.ui.unit.dp
 import coil.imageLoader
 import coil.request.CachePolicy
 import coil.request.ImageRequest
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
@@ -75,9 +74,14 @@ internal fun CoverPreloadEffect(items: List<DramaCard>, lastVisibleIndex: () -> 
         // CoverStore in kaixinguo-android bounds parallel cover work. Keep Coil's
         // existing cache and cancel speculative requests when the window moves.
         val slots = Semaphore(3)
-        snapshotFlow { upcomingCovers(currentItems, totalItems() - 1 - lastVisibleIndex()) }.collectLatest { covers ->
-            coroutineScope {
-                for (cover in covers.distinct()) {
+        val requests = mutableMapOf<String, Job>()
+        snapshotFlow { upcomingCovers(currentItems, totalItems() - 1 - lastVisibleIndex()) }.collect { covers ->
+            val wanted = covers.toSet()
+            for (cover in requests.keys.toList()) {
+                if (cover !in wanted) requests.remove(cover)?.cancel()
+            }
+            for (cover in wanted) {
+                requests.getOrPut(cover) {
                     launch {
                         slots.withPermit {
                             context.imageLoader.execute(
