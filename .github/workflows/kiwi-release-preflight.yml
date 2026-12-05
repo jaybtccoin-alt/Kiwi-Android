@@ -1,0 +1,68 @@
+name: Kiwi candidate release preflight
+on:
+  push:
+    branches: [rnd/kiwi-release-preflight]
+    paths: [.github/workflows/kiwi-release-preflight.yml]
+permissions:
+  contents: read
+concurrency:
+  group: kiwi-release-preflight
+  cancel-in-progress: false
+jobs:
+  candidate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        shrink: ['false', 'true']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Ensure Android SDK and record candidate
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD
+          test -n "${ANDROID_HOME:-}"
+          if [ ! -d "$ANDROID_HOME/platforms/android-36" ]; then
+            sdkmanager "platforms;android-36"
+          fi
+          chmod +x gradlew
+      - name: Candidate regression and release assembly
+        env:
+          SHRINK: ${{ matrix.shrink }}
+        run: ./gradlew --no-daemon -PkiwiShrinkRelease="$SHRINK" testReleaseUnitTest lintRelease assembleRelease
+      - name: Summarize artifact size and test results
+        if: always()
+        env:
+          SHRINK: ${{ matrix.shrink }}
+        run: |
+          python3 - <<'PY'
+          import json, os, pathlib, hashlib, xml.etree.ElementTree as ET
+          p=pathlib.Path("app/build")
+          apks=[dict(name=x.name, bytes=x.stat().st_size, sha256=hashlib.sha256(x.read_bytes()).hexdigest()) for x in p.glob("outputs/apk/release/*.apk")]
+          totals=dict(tests=0,failures=0,errors=0,skipped=0)
+          for x in p.glob("test-results/testReleaseUnitTest/TEST-*.xml"):
+              root=ET.parse(x).getroot()
+              for key in totals:
+                  totals[key]+=int(root.get(key,"0"))
+          report=dict(commit=os.environ["GITHUB_SHA"],shrink=os.environ["SHRINK"],apks=apks,unit_tests=totals,device_verified=False,release_signing_verified=False,scope="candidate preflight only, not final delivery")
+          pathlib.Path("kiwi-preflight.json").write_text(json.dumps(report,indent=2)+"\n")
+          print(json.dumps(report,indent=2))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: kiwi-preflight-shrink-${{ matrix.shrink }}
+          path: |
+            kiwi-preflight.json
+            app/build/outputs/apk/release/*.apk
+            app/build/reports/lint-results-release.*
+            app/build/test-results/testReleaseUnitTest/
+          retention-days: 7
+          if-no-files-found: warn
