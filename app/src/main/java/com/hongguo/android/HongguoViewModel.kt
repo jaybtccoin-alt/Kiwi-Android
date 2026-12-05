@@ -238,6 +238,7 @@ class HongguoViewModel(application: Application) : AndroidViewModel(application)
         var durationMs: Long = 0,
         val selectedAtMs: Long? = null,
         var playerReadyLogged: Boolean = false,
+        var renderedFrameLogged: Boolean = false,
     )
     private val accountPlaybacks = LinkedHashMap<Long, AccountPlayback>()
     private var lastRenderedRequest: Long? = null
@@ -1236,10 +1237,26 @@ class HongguoViewModel(application: Application) : AndroidViewModel(application)
         if (isCurrentVideo(episodeId, requestId)) mutableState.update { it.copy(playbackStatus = status) }
     }
 
-    private fun logPlaybackTiming(requestId: Long, stage: String) {
+    private fun logPlaybackTiming(
+        requestId: Long,
+        stage: String,
+        atMs: Long = android.os.SystemClock.elapsedRealtime(),
+    ) {
         val start = accountPlaybacks[requestId]?.selectedAtMs ?: return
-        val elapsedMs = android.os.SystemClock.elapsedRealtime() - start
+        val elapsedMs = atMs - start
         android.util.Log.d("KiwiPlayback", "stage=$stage elapsedMs=$elapsedMs")
+    }
+
+    fun onFirstMediaByte(requestId: Long, atMs: Long) {
+        if (state.value.video?.requestId == requestId) logPlaybackTiming(requestId, "first_media_byte", atMs)
+    }
+
+    fun onRenderedFrame(episodeId: String, requestId: Long) {
+        if (!BuildConfig.DEBUG || !isCurrentVideo(episodeId, requestId)) return
+        val playback = accountPlaybacks[requestId] ?: return
+        if (playback.renderedFrameLogged) return
+        playback.renderedFrameLogged = true
+        logPlaybackTiming(requestId, "first_rendered_frame")
     }
 
     fun onPlayerReady(episodeId: String, requestId: Long) {
@@ -1255,7 +1272,6 @@ class HongguoViewModel(application: Application) : AndroidViewModel(application)
         val playback = accountPlaybacks[requestId] ?: return
         if (playback.historyOwner != accounts.state.value.profile?.id) return
         if (!playback.rendered) {
-            logPlaybackTiming(requestId, "first_frame")
             playback.rendered = true
             lastRenderedRequest = requestId
             val entry = playback.entry

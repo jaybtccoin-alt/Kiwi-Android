@@ -78,7 +78,7 @@ private class PlaybackSlots {
 }
 
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
-private fun acquireMediaSlot(video: PreparedVideo): ActiveMediaSlot? {
+private fun acquireMediaSlot(video: PreparedVideo, onFirstByte: ((Long) -> Unit)? = null): ActiveMediaSlot? {
     val session = video.session
     var pinnedPath: String? = null
     if (session != null) {
@@ -88,7 +88,7 @@ private fun acquireMediaSlot(video: PreparedVideo): ActiveMediaSlot? {
         pinnedPath = video.path
     }
     return try {
-        ActiveMediaSlot(video, videoSourceHandleFor(video), pinnedPath)
+        ActiveMediaSlot(video, videoSourceHandleFor(video, onFirstByte), pinnedPath)
     } catch (error: Throwable) {
         if (session != null) releaseSessionAsync(session)
         if (pinnedPath != null) Stream.unpin(pinnedPath)
@@ -383,6 +383,7 @@ internal fun rememberVideoPlayback(
                         if (!isCurrent(active)) return
                         val slot = slots.current ?: return
                         slots.frameArmed.set(false)
+                        model.onRenderedFrame(slot.video.episodeId, slot.video.requestId)
                         model.onFirstFrame(slot.video.episodeId, slot.video.requestId)
                     }
                 })
@@ -465,7 +466,10 @@ internal fun rememberVideoPlayback(
             else -> {
                 if (currentSlot != null) saveCurrentSlotPosition(active)
                 val newSlot = try {
-                    acquireMediaSlot(video) ?: return@LaunchedEffect
+                    val onFirstByte: ((Long) -> Unit)? = if (BuildConfig.DEBUG) { atMs ->
+                        mainHandler.post { model.onFirstMediaByte(video.requestId, atMs) }
+                    } else null
+                    acquireMediaSlot(video, onFirstByte) ?: return@LaunchedEffect
                 } catch (_: Exception) {
                     model.onPlaybackError(video.episodeId, video.requestId, false)
                     return@LaunchedEffect
